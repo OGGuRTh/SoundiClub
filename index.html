@@ -929,7 +929,9 @@
         connectAudioElement();
         const url = URL.createObjectURL(file);
         audioEl.src = url;
-        const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+        const dotIndex = file.name.lastIndexOf('.');
+        const rawName = dotIndex > 0 ? file.name.substring(0, dotIndex) : file.name;
+        const cleanName = rawName.split('_').join(' ').split('-').join(' ');
         trackTitleEl.textContent = cleanName;
         audioEl.play();
         playPauseBtn.textContent = '⏸ Пауза';
@@ -999,24 +1001,32 @@
       let searchAbortController = null;
 
       function parseLrcText(lrcString) {
-        const lines = lrcString.split(/
-?
-/);
+        const lines = lrcString.split('\n');
         const result = [];
-        const timeTagRegex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
 
         for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          const matches = Array.from(line.matchAll(timeTagRegex));
-          const text = line.replace(timeTagRegex, '').trim();
-          if (matches.length > 0 && text) {
-            for (let j = 0; j < matches.length; j++) {
-              const m = matches[j];
-              const min = parseInt(m[1], 10);
-              const sec = parseInt(m[2], 10);
-              const msStr = m[3] ? m[3].padEnd(3, '0') : '0';
-              const ms = parseInt(msStr, 10);
-              result.push({ time: min * 60 + sec + ms / 1000, text: text });
+          let line = lines[i].trim();
+          if (!line) continue;
+
+          const times = [];
+          while (line.startsWith('[')) {
+            const closeIdx = line.indexOf(']');
+            if (closeIdx === -1) break;
+            const tag = line.substring(1, closeIdx);
+            const colonIdx = tag.indexOf(':');
+            if (colonIdx !== -1) {
+              const min = parseInt(tag.substring(0, colonIdx), 10);
+              const sec = parseFloat(tag.substring(colonIdx + 1));
+              if (!isNaN(min) && !isNaN(sec)) {
+                times.push(min * 60 + sec);
+              }
+            }
+            line = line.substring(closeIdx + 1).trim();
+          }
+
+          if (times.length > 0 && line) {
+            for (let j = 0; j < times.length; j++) {
+              result.push({ time: times[j], text: line });
             }
           }
         }
@@ -1032,9 +1042,7 @@
           lyricNextEl.textContent = parsedLyrics.length > 1 ? parsedLyrics[1].text : '';
         } else if (item.plainLyrics) {
           parsedLyrics = [];
-          const lines = item.plainLyrics.split(/
-?
-/).filter(Boolean);
+          const lines = item.plainLyrics.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
           lyricPrevEl.textContent = 'Текст без тайм-кодов';
           lyricActiveEl.textContent = lines[0] || '';
           lyricNextEl.textContent = lines[1] || '';
@@ -1064,9 +1072,12 @@
       }
 
       function escapeHtml(str) {
-        return String(str).replace(/[&<>"']/g, function(m) {
-          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
-        });
+        return String(str)
+          .split('&').join('&amp;')
+          .split('<').join('&lt;')
+          .split('>').join('&gt;')
+          .split('"').join('&quot;')
+          .split("'").join('&#39;');
       }
 
       async function triggerLiveSearch(query) {
