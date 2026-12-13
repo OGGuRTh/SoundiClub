@@ -1,976 +1,183 @@
-SoundiClub — Audio Visualizer & Live Lyrics
-
-:root {
---accent: #eaff00;
---accent-rgb: 234, 255, 0;
---bg: #06070a;
---panel: rgba(14, 17, 24, 0.78);
---border: rgba(255, 255, 255, 0.12);
---text: #f3f5f8;
---muted: #8b95a5;
-}
-* {
-box-sizing: border-box;
-margin: 0;
-padding: 0;
-user-select: none;
-}
-body, html {
-width: 100%;
-height: 100%;
-overflow: hidden;
-background-color: var(--bg);
-color: var(--text);
-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-}
-#visualizer-canvas {
-position: fixed;
-inset: 0;
-width: 100%;
-height: 100%;
-display: block;
-z-index: 1;
-}
-.top-bar {
-position: fixed;
-top: 18px;
-left: 20px;
-right: 20px;
-z-index: 20;
-display: flex;
-align-items: flex-start;
-justify-content: space-between;
-gap: 16px;
-pointer-events: none;
-}
-.brand {
-pointer-events: auto;
-display: flex;
-align-items: center;
-gap: 10px;
-background: var(--panel);
-backdrop-filter: blur(14px);
--webkit-backdrop-filter: blur(14px);
-border: 1px solid var(--border);
-padding: 10px 16px;
-border-radius: 14px;
-box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-}
-.brand-dot {
-width: 10px;
-height: 10px;
-border-radius: 50%;
-background: var(--accent);
-box-shadow: 0 0 12px var(--accent), 0 0 24px var(--accent);
-transition: background 0.3s, box-shadow 0.3s;
-}
-.brand-title {
-font-weight: 800;
-font-size: 16px;
-letter-spacing: 0.6px;
-background: linear-gradient(90deg, #ffffff, var(--accent));
--webkit-background-clip: text;
--webkit-text-fill-color: transparent;
-}
-.lyrics-search-wrap {
-pointer-events: auto;
-position: relative;
-width: 100%;
-max-width: 420px;
-}
-.search-input-box {
-display: flex;
-align-items: center;
-gap: 8px;
-background: var(--panel);
-backdrop-filter: blur(14px);
--webkit-backdrop-filter: blur(14px);
-border: 1px solid var(--border);
-border-radius: 14px;
-padding: 8px 12px;
-box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-transition: border-color 0.25s;
-}
-.search-input-box:focus-within {
-border-color: var(--accent);
-}
-.search-input-box input {
-flex: 1;
-background: transparent;
-border: none;
-outline: none;
-color: var(--text);
-font-size: 13.5px;
-user-select: text;
-}
-.search-input-box input::placeholder {
-color: var(--muted);
-}
-.icon-btn {
-background: rgba(255, 255, 255, 0.07);
-border: 1px solid var(--border);
-color: var(--text);
-border-radius: 9px;
-padding: 6px 10px;
-font-size: 12px;
-cursor: pointer;
-transition: all 0.2s;
-white-space: nowrap;
-}
-.icon-btn:hover {
-background: rgba(255, 255, 255, 0.14);
-border-color: var(--accent);
-}
-.search-dropdown {
-position: absolute;
-top: calc(100% + 8px);
-left: 0;
-right: 0;
-background: rgba(12, 15, 22, 0.94);
-backdrop-filter: blur(16px);
--webkit-backdrop-filter: blur(16px);
-border: 1px solid var(--border);
-border-radius: 14px;
-max-height: 270px;
-overflow-y: auto;
-display: none;
-flex-direction: column;
-box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
-}
-.search-dropdown.open {
-display: flex;
-}
-.dropdown-item {
-padding: 10px 14px;
-border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-cursor: pointer;
-display: flex;
-justify-content: space-between;
-align-items: center;
-gap: 10px;
-transition: background 0.15s;
-}
-.dropdown-item:last-child {
-border-bottom: none;
-}
-.dropdown-item:hover {
-background: rgba(255, 255, 255, 0.08);
-}
-.dropdown-item-info {
-display: flex;
-flex-direction: column;
-gap: 2px;
-overflow: hidden;
-}
-.dropdown-track {
-font-size: 13px;
-font-weight: 600;
-color: #fff;
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
-}
-.dropdown-artist {
-font-size: 11.5px;
-color: var(--muted);
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
-}
-.badge-sync {
-font-size: 10px;
-font-weight: 700;
-padding: 3px 6px;
-border-radius: 6px;
-background: rgba(var(--accent-rgb), 0.16);
-color: var(--accent);
-border: 1px solid rgba(var(--accent-rgb), 0.4);
-flex-shrink: 0;
-}
-.badge-plain {
-font-size: 10px;
-padding: 3px 6px;
-border-radius: 6px;
-background: rgba(255, 255, 255, 0.08);
-color: var(--muted);
-flex-shrink: 0;
-}
-.dropdown-status {
-padding: 12px 14px;
-font-size: 12.5px;
-color: var(--muted);
-text-align: center;
-}
-.lyrics-stage {
-position: fixed;
-bottom: 108px;
-left: 50%;
-transform: translateX(-50%);
-width: min(860px, 92vw);
-z-index: 15;
-text-align: center;
-pointer-events: none;
-display: flex;
-flex-direction: column;
-align-items: center;
-gap: 6px;
-}
-.lyric-line {
-transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-padding: 2px 12px;
-border-radius: 8px;
-}
-.lyric-prev, .lyric-next {
-font-size: 14px;
-color: rgba(255, 255, 255, 0.38);
-filter: blur(0.3px);
-}
-.lyric-active {
-font-size: clamp(19px, 2.8vw, 27px);
-font-weight: 800;
-color: #ffffff;
-text-shadow: 0 0 16px rgba(var(--accent-rgb), 0.75), 0 2px 10px rgba(0, 0, 0, 0.9);
-transform: scale(1.03);
-}
-.bottom-dock {
-position: fixed;
-bottom: 18px;
-left: 50%;
-transform: translateX(-50%);
-width: min(940px, 95vw);
-z-index: 20;
-background: var(--panel);
-backdrop-filter: blur(16px);
--webkit-backdrop-filter: blur(16px);
-border: 1px solid var(--border);
-border-radius: 18px;
-padding: 12px 16px;
-display: flex;
-flex-direction: column;
-gap: 10px;
-box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
-}
-.progress-row {
-display: flex;
-align-items: center;
-gap: 10px;
-font-size: 11.5px;
-color: var(--muted);
-font-variant-numeric: tabular-nums;
-}
-.progress-bar {
-flex: 1;
-height: 5px;
-background: rgba(255, 255, 255, 0.12);
-border-radius: 999px;
-cursor: pointer;
-position: relative;
-overflow: hidden;
-}
-.progress-fill {
-height: 100%;
-width: 0%;
-background: var(--accent);
-box-shadow: 0 0 10px var(--accent);
-border-radius: 999px;
-}
-.controls-row {
-display: flex;
-align-items: center;
-justify-content: space-between;
-flex-wrap: wrap;
-gap: 10px;
-}
-.controls-group {
-display: flex;
-align-items: center;
-gap: 8px;
-flex-wrap: wrap;
-}
-.btn-primary {
-background: var(--accent);
-color: #07090d;
-font-weight: 700;
-border: none;
-border-radius: 10px;
-padding: 8px 14px;
-font-size: 13px;
-cursor: pointer;
-box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.45);
-transition: transform 0.15s, box-shadow 0.2s;
-}
-.btn-primary:hover {
-transform: translateY(-1px);
-box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.7);
-}
-.mode-btn {
-background: rgba(255, 255, 255, 0.06);
-border: 1px solid var(--border);
-color: var(--muted);
-border-radius: 10px;
-padding: 7px 12px;
-font-size: 12.5px;
-font-weight: 600;
-cursor: pointer;
-transition: all 0.2s;
-}
-.mode-btn.active {
-background: rgba(var(--accent-rgb), 0.16);
-border-color: var(--accent);
-color: var(--accent);
-box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.25);
-}
-.color-dots {
-display: flex;
-align-items: center;
-gap: 6px;
-padding-left: 4px;
-}
-.color-dot {
-width: 18px;
-height: 18px;
-border-radius: 50%;
-border: 2px solid rgba(255, 255, 255, 0.25);
-cursor: pointer;
-transition: transform 0.15s, border-color 0.2s;
-}
-.color-dot.active {
-transform: scale(1.2);
-border-color: #ffffff;
-}
-.track-name {
-font-size: 12.5px;
-color: var(--text);
-max-width: 200px;
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
-opacity: 0.9;
-}
-.drop-overlay {
-position: fixed;
-inset: 0;
-z-index: 50;
-background: rgba(6, 7, 10, 0.86);
-backdrop-filter: blur(8px);
-display: none;
-align-items: center;
-justify-content: center;
-border: 2px dashed var(--accent);
-margin: 14px;
-border-radius: 24px;
-font-size: 22px;
-font-weight: 700;
-color: var(--accent);
-text-shadow: 0 0 20px rgba(var(--accent-rgb), 0.6);
-}
-.drop-overlay.visible {
-display: flex;
-}
-@media (max-width: 680px) {
-.top-bar {
-flex-direction: column;
-align-items: stretch;
-}
-.lyrics-search-wrap {
-max-width: 100%;
-}
-.lyrics-stage {
-bottom: 145px;
-}
-}
-
-
-
-SoundiClub
-+ .LRC
-
-
-
-
-0:00
-
-
-
-0:00
-▶ Старт
-📂 Трек с ПК
-
-⚡ Демо-бит
-Выберите трек или включите демо
-Шар NCS
-Полоски
-Волна
-Перетащите аудиофайл или .LRC сюда
-window.addEventListener('DOMContentLoaded', () => {
-const canvas = document.getElementById('visualizer-canvas');
-const ctx = canvas.getContext('2d');
-let width = canvas.width = window.innerWidth;
-let height = canvas.height = window.innerHeight;
-window.addEventListener('resize', () => {
-width = canvas.width = window.innerWidth;
-height = canvas.height = window.innerHeight;
-});
-let visualMode = 'sphere';
-let themeHex = '#eaff00';
-let themeRgb = '234, 255, 0';
-let audioCtx = null;
-let analyser = null;
-let dataArray = null;
-let timeArray = null;
-let audioEl = new Audio();
-audioEl.crossOrigin = 'anonymous';
-let mediaSource = null;
-let isDemoPlaying = false;
-let demoTimer = null;
-let demoStep = 0;
-function initAudioContext() {
-if (!audioCtx) {
-const AudioContext = window.AudioContext || window.webkitAudioContext;
-audioCtx = new AudioContext();
-analyser = audioCtx.createAnalyser();
-analyser.fftSize = 512;
-analyser.smoothingTimeConstant = 0.82;
-dataArray = new Uint8Array(analyser.frequencyBinCount);
-timeArray = new Uint8Array(analyser.fftSize);
-}
-if (audioCtx.state === 'suspended') {
-audioCtx.resume();
-}
-}
-function connectAudioElement() {
-initAudioContext();
-if (!mediaSource) {
-mediaSource = audioCtx.createMediaElementSource(audioEl);
-mediaSource.connect(analyser);
-analyser.connect(audioCtx.destination);
-}
-}
-function startDemoBeat() {
-stopDemoBeat();
-audioEl.pause();
-initAudioContext();
-isDemoPlaying = true;
-document.getElementById('play-pause-btn').textContent = '⏸ Пауза';
-document.getElementById('track-title').textContent = 'SoundiClub — Melodic House Demo';
-const playStep = () => {
-if (!isDemoPlaying) return;
-const now = audioCtx.currentTime;
-if (demoStep % 4 === 0) {
-const osc = audioCtx.createOscillator();
-const gain = audioCtx.createGain();
-osc.type = 'sine';
-osc.frequency.setValueAtTime(135, now);
-osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
-gain.gain.setValueAtTime(0.65, now);
-gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-osc.connect(gain);
-gain.connect(analyser);
-gain.connect(audioCtx.destination);
-osc.start(now);
-osc.stop(now + 0.26);
-}
-if (demoStep % 4 === 2) {
-const bufferSize = audioCtx.sampleRate * 0.06;
-const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-const data = buffer.getChannelData(0);
-for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-const noise = audioCtx.createBufferSource();
-noise.buffer = buffer;
-const filter = audioCtx.createBiquadFilter();
-filter.type = 'highpass';
-filter.frequency.value = 7000;
-const gain = audioCtx.createGain();
-gain.gain.setValueAtTime(0.18, now);
-gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-noise.connect(filter);
-filter.connect(gain);
-gain.connect(analyser);
-gain.connect(audioCtx.destination);
-noise.start(now);
-}
-const notes = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 392.00];
-const freq = notes[demoStep % notes.length];
-const synth = audioCtx.createOscillator();
-const synthGain = audioCtx.createGain();
-synth.type = 'triangle';
-synth.frequency.setValueAtTime(freq, now);
-synthGain.gain.setValueAtTime(0.14, now);
-synthGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-synth.connect(synthGain);
-synthGain.connect(analyser);
-synthGain.connect(audioCtx.destination);
-synth.start(now);
-synth.stop(now + 0.17);
-demoStep++;
-};
-playStep();
-demoTimer = setInterval(playStep, 130);
-}
-function stopDemoBeat() {
-isDemoPlaying = false;
-if (demoTimer) {
-clearInterval(demoTimer);
-demoTimer = null;
-}
-}
-const spherePoints = [];
-const SPHERE_COUNT = 520;
-for (let i = 0; i < SPHERE_COUNT; i++) {
-const phi = Math.acos(-1 + (2 * i) / SPHERE_COUNT);
-const theta = Math.sqrt(SPHERE_COUNT * Math.PI) * phi;
-spherePoints.push({
-x: Math.cos(theta) * Math.sin(phi),
-y: Math.sin(theta) * Math.sin(phi),
-z: Math.cos(phi),
-phi,
-theta
-});
-}
-const bgSparks = [];
-const SPARK_COUNT = 85;
-for (let i = 0; i < SPARK_COUNT; i++) {
-bgSparks.push({
-x: (Math.random() - 0.5) * 2,
-y: (Math.random() - 0.5) * 2,
-z: Math.random() * 1.5 + 0.2,
-size: Math.random() * 2.2 + 0.8,
-speed: Math.random() * 0.004 + 0.0015
-});
-}
-let rotY = 0;
-let rotX = 0;
-let smoothEnergy = 0;
-let smoothBass = 0;
-let runningAvg = 45;
-function getAudioMetrics() {
-if (!analyser) {
-return { bass: 0, mid: 0, high: 0, normEnergy: 0 };
-}
-analyser.getByteFrequencyData(dataArray);
-analyser.getByteTimeDomainData(timeArray);
-let bassSum = 0;
-for (let i = 1; i < 12; i++) bassSum += dataArray[i];
-const rawBass = bassSum / 11;
-let midSum = 0;
-for (let i = 12; i < 64; i++) midSum += dataArray[i];
-const rawMid = midSum / 52;
-let highSum = 0;
-for (let i = 64; i < 160; i++) highSum += dataArray[i];
-const rawHigh = highSum / 96;
-const totalRaw = rawBass * 0.55 + rawMid * 0.3 + rawHigh * 0.15;
-if (totalRaw > 2) {
-runningAvg = runningAvg * 0.985 + totalRaw * 0.015;
-}
-const ref = Math.max(runningAvg, 25);
-const normEnergy = Math.min(totalRaw / ref, 1.45);
-const normBass = Math.min(rawBass / (ref * 1.15), 1.4);
-return { bass: normBass, mid: rawMid / 255, high: rawHigh / 255, normEnergy };
-}
-function renderFrame() {
-requestAnimationFrame(renderFrame);
-ctx.fillStyle = 'rgba(6, 7, 10, 0.34)';
-ctx.fillRect(0, 0, width, height);
-const { bass, normEnergy } = getAudioMetrics();
-smoothEnergy += (normEnergy - smoothEnergy) * 0.18;
-smoothBass += (bass - smoothBass) * 0.22;
-const cx = width / 2;
-const cy = height / 2 - 22;
-const baseRadius = Math.min(width, height) * 0.21;
-const sparkBoost = 1 + smoothEnergy * 3.8;
-ctx.save();
-ctx.shadowBlur = 12;
-ctx.shadowColor = themeHex;
-for (let s of bgSparks) {
-s.z -= s.speed * sparkBoost;
-if (s.z <= 0.08) {
-s.z = 1.6;
-s.x = (Math.random() - 0.5) * 2.2;
-s.y = (Math.random() - 0.5) * 2.2;
-}
-const sx = cx + (s.x / s.z) * (width * 0.42);
-const sy = cy + (s.y / s.z) * (height * 0.42);
-const alpha = Math.min(1, (1.6 - s.z) * 0.7) * (0.35 + smoothEnergy * 0.5);
-ctx.fillStyle = rgba(${themeRgb}, ${alpha.toFixed(2)});
-ctx.beginPath();
-ctx.arc(sx, sy, s.size * (1.2 - s.z * 0.4), 0, Math.PI * 2);
-ctx.fill();
-}
-ctx.restore();
-if (visualMode === 'sphere') {
-drawNcsSphere(cx, cy, baseRadius, smoothBass, smoothEnergy);
-} else if (visualMode === 'bars') {
-drawBars(cx, cy);
-} else if (visualMode === 'wave') {
-drawWave(cx, cy);
-}
-}
-function drawNcsSphere(cx, cy, baseRadius, bassVal, energyVal) {
-rotY += 0.005 + energyVal * 0.012;
-rotX = Math.sin(performance.now() * 0.0008) * 0.25;
-const pulseRadius = baseRadius * (1 + bassVal * 0.16);
-const time = performance.now() * 0.0035;
-const cosY = Math.cos(rotY);
-const sinY = Math.sin(rotY);
-const cosX = Math.cos(rotX);
-const sinX = Math.sin(rotX);
-ctx.save();
-ctx.shadowBlur = 22 + bassVal * 16;
-ctx.shadowColor = themeHex;
-const ringCount = 3;
-for (let r = 0; r < ringCount; r++) {
-ctx.beginPath();
-const ringTilt = (r - 1) * 0.55 + rotX;
-const segments = 96;
-for (let i = 0; i <= segments; i++) {
-const a = (i / segments) * Math.PI * 2;
-const freqIdx = analyser ? Math.floor((i / segments) * 90) + 2 : 0;
-const freqAmp = analyser ? (dataArray[freqIdx] / 255) : 0;
-const waveOffset =
-Math.sin(a * 5 + time * 1.6 + r) * (6 + bassVal * 16) +
-freqAmp * (12 + energyVal * 14);
-const rad = pulseRadius + waveOffset;
-let px = Math.cos(a) * rad;
-let py = Math.sin(a) * Math.sin(ringTilt) * rad * 0.65;
-let pz = Math.sin(a) * Math.cos(ringTilt) * rad;
-const rx = px * cosY - pz * sinY;
-const rz = px * sinY + pz * cosY;
-const scale = 520 / (520 + rz);
-const screenX = cx + rx * scale;
-const screenY = cy + py * scale;
-if (i === 0) ctx.moveTo(screenX, screenY);
-else ctx.lineTo(screenX, screenY);
-}
-ctx.strokeStyle = rgba(${themeRgb}, ${(0.42 + bassVal * 0.35).toFixed(2)});
-ctx.lineWidth = 1.8 + bassVal * 1.4;
-ctx.stroke();
-}
-for (let i = 0; i < spherePoints.length; i++) {
-const p = spherePoints[i];
-const freqIdx = analyser ? (i % 110) + 2 : 0;
-const freqVal = analyser ? dataArray[freqIdx] / 255 : 0;
-const ripple =
-Math.sin(p.phi * 6 + time) * Math.cos(p.theta * 4 - time * 0.8) * (4 + energyVal * 11) +
-freqVal * (9 + bassVal * 12);
-const r = pulseRadius + ripple;
-let x = p.x * r;
-let y = p.y * r;
-let z = p.z * r;
-const x1 = x * cosY - z * sinY;
-const z1 = x * sinY + z * cosY;
-const y2 = y * cosX - z1 * sinX;
-const z2 = y * sinX + z1 * cosX;
-const perspective = 520 / (520 + z2);
-const sx = cx + x1 * perspective;
-const sy = cy + y2 * perspective;
-const depthAlpha = Math.max(0.18, Math.min(1, (r - z2) / (2 * r) + 0.25));
-const dotSize = (1.3 + freqVal * 1.7) * perspective;
-ctx.fillStyle = rgba(${themeRgb}, ${(depthAlpha * (0.65 + energyVal * 0.35)).toFixed(2)});
-ctx.beginPath();
-ctx.arc(sx, sy, dotSize, 0, Math.PI * 2);
-ctx.fill();
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SoundiClub</title>
+<style>
+:root{--ac:#eaff00;--rgb:234,255,0;--bg:#06070a;--pn:rgba(14,17,24,.8);--bd:rgba(255,255,255,.12);--tx:#f3f5f8;--mt:#8b95a5}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body,html{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+.top{position:fixed;top:18px;left:20px;right:20px;z-index:20;display:flex;justify-content:space-between;gap:16px;pointer-events:none}
+.brand{pointer-events:auto;display:flex;align-items:center;gap:10px;background:var(--pn);backdrop-filter:blur(14px);border:1px solid var(--bd);padding:10px 16px;border-radius:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ac);box-shadow:0 0 14px var(--ac)}
+.title{font-weight:800;font-size:16px;background:linear-gradient(90deg,#fff,var(--ac));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.swrap{pointer-events:auto;position:relative;width:100%;max-width:400px}
+.sbox{display:flex;align-items:center;gap:8px;background:var(--pn);backdrop-filter:blur(14px);border:1px solid var(--bd);border-radius:14px;padding:8px 12px}
+.sbox:focus-within{border-color:var(--ac)}
+.sbox input{flex:1;background:0 0;border:0;outline:0;color:var(--tx);font-size:13.5px;user-select:text}
+.ibtn{background:rgba(255,255,255,.07);border:1px solid var(--bd);color:var(--tx);border-radius:9px;padding:6px 10px;font-size:12px;cursor:pointer}
+.ibtn:hover{border-color:var(--ac)}
+.sdrop{position:absolute;top:calc(100% + 8px);left:0;right:0;background:rgba(12,15,22,.95);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:14px;max-height:250px;overflow-y:auto;display:none;flex-direction:column}
+.sdrop.open{display:flex}
+.ditem{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ditem:hover{background:rgba(255,255,255,.08)}
+.dinfo{overflow:hidden}
+.dtrk{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dart{font-size:11.5px;color:var(--mt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bsync{font-size:10px;font-weight:700;padding:3px 6px;border-radius:6px;background:rgba(var(--rgb),.16);color:var(--ac);border:1px solid rgba(var(--rgb),.4)}
+.dstat{padding:12px;font-size:12.5px;color:var(--mt);text-align:center}
+.lstage{position:fixed;bottom:112px;left:50%;transform:translateX(-50%);width:min(840px,92vw);z-index:15;text-align:center;pointer-events:none;display:flex;flex-direction:column;gap:6px}
+.lline{transition:all .25s ease}
+.lsub{font-size:14px;color:rgba(255,255,255,.38)}
+.lact{font-size:clamp(19px,2.8vw,27px);font-weight:800;color:#fff;text-shadow:0 0 18px rgba(var(--rgb),.8),0 2px 10px #000}
+.dock{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:min(920px,95vw);z-index:20;background:var(--pn);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:18px;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.prow{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--mt)}
+.pbar{flex:1;height:5px;background:rgba(255,255,255,.12);border-radius:99px;cursor:pointer;overflow:hidden}
+.pfill{height:100%;width:0%;background:var(--ac);box-shadow:0 0 10px var(--ac)}
+.crow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pbtn{background:var(--ac);color:#07090d;font-weight:700;border:0;border-radius:10px;padding:8px 14px;font-size:13px;cursor:pointer;box-shadow:0 0 16px rgba(var(--rgb),.45)}
+.mbtn{background:rgba(255,255,255,.06);border:1px solid var(--bd);color:var(--mt);border-radius:10px;padding:7px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
+.mbtn.active{background:rgba(var(--rgb),.16);border-color:var(--ac);color:var(--ac)}
+.cdots{display:flex;gap:6px;padding-left:4px}
+.cdot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer}
+.cdot.active{transform:scale(1.2);border-color:#fff}
+.tname{font-size:12.5px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:680px){.top{flex-direction:column}.swrap{max-width:100%}.lstage{bottom:150px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <div class="brand"><div class="dot"></div><div class="title">SoundiClub</div></div>
+  <div class="swrap" id="swrap">
+    <div class="sbox">
+      <input id="lq" placeholder="Автопоиск лирики (LRCLIB)..." autocomplete="off">
+      <button class="ibtn" id="ulrc">+ .LRC</button>
+      <input type="file" id="flrc" accept=".lrc,.txt" hidden>
+    </div>
+    <div class="sdrop" id="sdrop"></div>
+  </div>
+</div>
+<div class="lstage">
+  <div class="lline lsub" id="lp"></div>
+  <div class="lline lact" id="la"></div>
+  <div class="lline lsub" id="ln"></div>
+</div>
+<div class="dock">
+  <div class="prow"><span id="tc">0:00</span><div class="pbar" id="pbar"><div class="pfill" id="pfill"></div></div><span id="tt">0:00</span></div>
+  <div class="crow">
+    <div class="grp">
+      <button class="pbtn" id="pp">▶ Старт</button>
+      <button class="ibtn" id="uaud">📂 Трек с ПК</button>
+      <input type="file" id="faud" accept="audio/*" hidden>
+      <button class="ibtn" id="dbtn">⚡ Демо-бит</button>
+      <span class="tname" id="ttitle">Выберите трек или демо</span>
+    </div>
+    <div class="grp">
+      <button class="mbtn active" data-m="sphere">Шар NCS</button>
+      <button class="mbtn" data-m="bars">Полоски</button>
+      <button class="mbtn" data-m="wave">Волна</button>
+      <div class="cdots">
+        <div class="cdot active" style="background:#eaff00" data-h="#eaff00" data-r="234,255,0"></div>
+        <div class="cdot" style="background:#00e5ff" data-h="#00e5ff" data-r="0,229,255"></div>
+        <div class="cdot" style="background:#ff6b00" data-h="#ff6b00" data-r="255,107,0"></div>
+        <div class="cdot" style="background:#ffffff" data-h="#ffffff" data-r="255,255,255"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=cv.width=innerWidth,H=cv.height=innerHeight;
+onresize=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight};
+let mode='sphere',hex='#eaff00',rgb='234,255,0',ac,an,da,ta,src,demo=0,dtmr,dstep=0;
+const aud=new Audio();aud.crossOrigin='anonymous';
+function initAC(){
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.82;da=new Uint8Array(an.frequencyBinCount);ta=new Uint8Array(an.fftSize)}
+  if(ac.state==='suspended')ac.resume();
+}
+function connAud(){initAC();if(!src){src=ac.createMediaElementSource(aud);src.connect(an);an.connect(ac.destination)}}
+function stopDemo(){demo=0;clearInterval(dtmr)}
+function startDemo(){
+  stopDemo();aud.pause();initAC();demo=1;
+  document.getElementById('pp').textContent='⏸ Пауза';
+  document.getElementById('ttitle').textContent='SoundiClub — Demo Beat';
+  const step=()=>{
+    if(!demo)return;const t=ac.currentTime;
+    if(dstep%4===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(135,t);o.frequency.exponentialRampToValueAtTime(38,t+.14);g.gain.setValueAtTime(.65,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(an);g.connect(ac.destination);o.start(t);o.stop(t+.26)}
+    const notes=[261.6,329.6,392,493.9,392,329.6,293.7,392];
+    const s=ac.createOscillator(),sg=ac.createGain();s.type='triangle';s.frequency.setValueAtTime(notes[dstep%8],t);sg.gain.setValueAtTime(.15,t);sg.gain.exponentialRampToValueAtTime(.001,t+.16);s.connect(sg);sg.connect(an);sg.connect(ac.destination);s.start(t);s.stop(t+.17);
+    dstep++;
+  };
+  step();dtmr=setInterval(step,130);
+}
+const pts=[],spks=[];
+for(let i=0;i<500;i++){const p=Math.acos(-1+2*i/500),th=Math.sqrt(500*Math.PI)*p;pts.push({x:Math.cos(th)*Math.sin(p),y:Math.sin(th)*Math.sin(p),z:Math.cos(p),p,th})}
+for(let i=0;i<80;i++)spks.push({x:(Math.random()-.5)*2,y:(Math.random()-.5)*2,z:Math.random()*1.5+.2,sz:Math.random()*2+.8,sp:Math.random()*.004+.0015});
+let ry=0,se=0,sb=0,avg=45;
+function loop(){
+  requestAnimationFrame(loop);
+  ctx.fillStyle='rgba(6,7,10,.34)';ctx.fillRect(0,0,W,H);
+  let b=0,e=0;
+  if(an){an.getByteFrequencyData(da);an.getByteTimeDomainData(ta);let bs=0,ms=0;for(let i=1;i<12;i++)bs+=da[i];for(let i=12;i<80;i++)ms+=da[i];const raw=(bs/11)*.6+(ms/68)*.4;if(raw>2)avg=avg*.985+raw*.015;const ref=Math.max(avg,25);e=Math.min(raw/ref,1.45);b=Math.min((bs/11)/(ref*1.15),1.4)}
+  se+=(e-se)*.18;sb+=(b-sb)*.22;
+  const cx=W/2,cy=H/2-22,rad=Math.min(W,H)*.21;
+  ctx.save();ctx.shadowBlur=14;ctx.shadowColor=hex;
+  for(const s of spks){s.z-=s.sp*(1+se*3.8);if(s.z<=.08){s.z=1.6;s.x=(Math.random()-.5)*2.2;s.y=(Math.random()-.5)*2.2}const sx=cx+(s.x/s.z)*W*.42,sy=cy+(s.y/s.z)*H*.42;ctx.fillStyle=`rgba(${rgb},${Math.min(1,(1.6-s.z)*.7)*(.35+se*.5)})`;ctx.beginPath();ctx.arc(sx,sy,s.sz*(1.2-s.z*.4),0,Math.PI*2);ctx.fill()}
+  ctx.restore();
+  ctx.save();ctx.shadowBlur=24+sb*14;ctx.shadowColor=hex;
+  if(mode==='sphere'){
+    ry+=.005+se*.012;const rx=Math.sin(performance.now()*.0008)*.25,pr=rad*(1+sb*.16),tm=performance.now()*.0035,cy1=Math.cos(ry),sy1=Math.sin(ry),cx1=Math.cos(rx),sx1=Math.sin(rx);
+for(let r=0;r<3;r++){ctx.beginPath();const tl=(r-1).55+rx;for(let i=0;i<=90;i++){const a=i/90Math.PI2,fa=an?da[Math.floor(i/9080)+2]/255:0,wo=Math.sin(a5+tm1.6+r)(6+sb16)+fa*(12+se14),rd=pr+wo,px=Math.cos(a)rd,py=Math.sin(a)Math.sin(tl)rd.65,pz=Math.sin(a)Math.cos(tl)rd,x2=pxcy1-pzsy1,z2=pxsy1+pzcy1,sc=520/(520+z2);i?ctx.lineTo(cx+x2sc,cy+pysc):ctx.moveTo(cx+x2sc,cy+pysc)}ctx.strokeStyle=rgba(${rgb},${.42+sb*.35});ctx.lineWidth=1.8+sb1.4;ctx.stroke()}
+for(let i=0;i<pts.length;i++){const p=pts[i],fv=an?da[(i%110)+2]/255:0,rp=Math.sin(p.p6+tm)Math.cos(p.th4-tm.8)(4+se11)+fv*(9+sb12),r=pr+rp,x=p.xr,y=p.yr,z=p.zr,x1=xcy1-zsy1,z1=xsy1+zcy1,y2=ycx1-z1sx1,z2=ysx1+z1cx1,sc=520/(520+z2);ctx.fillStyle=rgba(${rgb},${Math.max(.18,Math.min(1,(r-z2)/(2*r)+.25))*(.65+se*.35)});ctx.beginPath();ctx.arc(cx+x1sc,cy+y2sc,(1.3+fv1.7)sc,0,Math.PI2);ctx.fill()}
+}else if(mode==='bars'){
+const tw=Math.min(W.82,920),sx=cx-tw/2,gap=tw/90;ctx.fillStyle=hex;
+for(let i=0;i<90;i++){const v=an?da[Math.floor(i/90130)+1]/255:.04,bh=Math.max(6,vH*.36);ctx.fillRect(sx+igap,cy-bh/2,gap.66,bh)}
+}else{
+const ww=Math.min(W*.86,1020),sx=cx-ww/2,len=ta?ta.length:256;ctx.strokeStyle=hex;ctx.lineWidth=3;ctx.beginPath();
+for(let i=0;i<len;i++){const v=ta?(ta[i]-128)/128:0,x=sx+i/(len-1)ww,y=cy+vH*.28;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
 }
 ctx.restore();
 }
-function drawBars(cx, cy) {
-const barCount = 96;
-const totalWidth = Math.min(width * 0.82, 920);
-const startX = cx - totalWidth / 2;
-const barWidth = (totalWidth / barCount) * 0.68;
-const gap = totalWidth / barCount;
-ctx.save();
-ctx.shadowBlur = 24;
-ctx.shadowColor = themeHex;
-ctx.fillStyle = themeHex;
-for (let i = 0; i < barCount; i++) {
-const idx = Math.floor((i / barCount) * 140) + 1;
-const val = analyser ? dataArray[idx] / 255 : 0.04;
-const barHeight = Math.max(6, val * (height * 0.36));
-const x = startX + i * gap;
-const y = cy - barHeight / 2;
-ctx.beginPath();
-if (ctx.roundRect) {
-ctx.roundRect(x, y, barWidth, barHeight, 4);
-} else {
-ctx.rect(x, y, barWidth, barHeight);
-}
-ctx.fill();
-}
-ctx.restore();
-}
-function drawWave(cx, cy) {
-const waveWidth = Math.min(width * 0.86, 1020);
-const startX = cx - waveWidth / 2;
-ctx.save();
-ctx.shadowBlur = 24;
-ctx.shadowColor = themeHex;
-ctx.strokeStyle = themeHex;
-ctx.lineWidth = 3;
-ctx.beginPath();
-const len = timeArray ? timeArray.length : 256;
-for (let i = 0; i < len; i++) {
-const v = timeArray ? (timeArray[i] - 128) / 128 : 0;
-const x = startX + (i / (len - 1)) * waveWidth;
-const y = cy + v * (height * 0.28);
-if (i === 0) ctx.moveTo(x, y);
-else ctx.lineTo(x, y);
-}
-ctx.stroke();
-ctx.restore();
-}
-renderFrame();
-const playPauseBtn = document.getElementById('play-pause-btn');
-const uploadAudioBtn = document.getElementById('upload-audio-btn');
-const audioFileInput = document.getElementById('audio-file-input');
-const demoBtn = document.getElementById('demo-btn');
-const trackTitleEl = document.getElementById('track-title');
-const progressBar = document.getElementById('progress-bar');
-const progressFill = document.getElementById('progress-fill');
-const timeCurrentEl = document.getElementById('time-current');
-const timeTotalEl = document.getElementById('time-total');
-function formatTime(sec) {
-if (!isFinite(sec) || sec < 0) return '0:00';
-const m = Math.floor(sec / 60);
-const s = Math.floor(sec % 60);
-return ${m}:${s < 10 ? '0' : ''}${s};
-}
-playPauseBtn.addEventListener('click', () => {
-if (isDemoPlaying) {
-stopDemoBeat();
-playPauseBtn.textContent = '▶ Старт';
-return;
-}
-if (!audioEl.src) {
-startDemoBeat();
-return;
-}
-connectAudioElement();
-if (audioEl.paused) {
-audioEl.play();
-playPauseBtn.textContent = '⏸ Пауза';
-} else {
-audioEl.pause();
-playPauseBtn.textContent = '▶ Старт';
-}
+loop();
+const pp=document.getElementById('pp'),faud=document.getElementById('faud'),lq=document.getElementById('lq'),sdrop=document.getElementById('sdrop');
+let lrc=[],stmr;
+const fmt=s=>!isFinite(s)||s<0?'0:00':${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')};
+pp.onclick=()=>{if(demo){stopDemo();pp.textContent='▶ Старт';return}if(!aud.src){startDemo();return}connAud();if(aud.paused){aud.play();pp.textContent='⏸ Пауза'}else{aud.pause();pp.textContent='▶ Старт'}};
+document.getElementById('dbtn').onclick=()=>demo?(stopDemo(),pp.textContent='▶ Старт'):startDemo();
+document.getElementById('uaud').onclick=()=>faud.click();
+faud.onchange=e=>{const f=e.target.files[0];if(!f)return;stopDemo();connAud();aud.src=URL.createObjectURL(f);const nm=f.name.replace(/.[^/.]+$/,'').replace(/[_-]+/g,' ');document.getElementById('ttitle').textContent=nm;aud.play();pp.textContent='⏸ Пауза';lq.value=nm;searchLrc(nm)};
+aud.ontimeupdate=()=>{document.getElementById('pfill').style.width=(aud.duration?aud.currentTime/aud.duration*100:0)+'%';document.getElementById('tc').textContent=fmt(aud.currentTime);document.getElementById('tt').textContent=fmt(aud.duration);if(lrc.length){let ix=-1;for(let i=0;i<lrc.length;i++)if(aud.currentTime>=lrc[i].t)ix=i;else break;document.getElementById('lp').textContent=ix>0?lrc[ix-1].x:'';document.getElementById('la').textContent=ix>=0?lrc[ix].x:'♪';document.getElementById('ln').textContent=lrc[ix+1]?.x||''}};
+document.getElementById('pbar').onclick=e=>{if(!aud.duration)return;const r=e.currentTarget.getBoundingClientRect();aud.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*aud.duration};
+document.querySelectorAll('.mbtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.mbtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');mode=b.dataset.m});
+document.querySelectorAll('.cdot').forEach(d=>d.onclick=()=>{document.querySelectorAll('.cdot').forEach(x=>x.classList.remove('active'));d.classList.add('active');hex=d.dataset.h;rgb=d.dataset.r;document.documentElement.style.setProperty('--ac',hex);document.documentElement.style.setProperty('--rgb',rgb)});
+function parseLrc(txt){const out=[],rg=/(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?/g;for(const l of txt.split(/\r?\n/)){const ms=[...l.matchAll(rg)],tx=l.replace(rg,'').trim();if(ms.length&&tx)for(const m of ms)out.push({t:+m[1]*60+ +m[2]+ +(m[3]||'0').padEnd(3,'0')/1000,x:tx})}return out.sort((a,b)=>a.t-b.t)}
+async function searchLrc(q){
+if(q.trim().length<2){sdrop.classList.remove('open');return}
+sdrop.innerHTML='Поиск...';sdrop.classList.add('open');
+try{
+const res=await fetch('lrclib.net);
+const arr=await res.json();
+if(!arr.length){sdrop.innerHTML='Ничего не найдено';return}
+arr.sort((a,b)=>(b.syncedLyrics?1:0)-(a.syncedLyrics?1:0));sdrop.innerHTML='';
+arr.slice(0,10).forEach(it=>{
+const d=document.createElement('div');d.className='ditem';
+d.innerHTML=<div class="dinfo"><div class="dtrk">${it.trackName}</div><div class="dart">${it.artistName}</div></div>${it.syncedLyrics?'<span class="bsync">SYNC</span>':''};
+d.onclick=()=>{lq.value=${it.artistName} - ${it.trackName};sdrop.classList.remove('open');if(it.syncedLyrics){lrc=parseLrc(it.syncedLyrics);document.getElementById('la').textContent=lrc[0]?.x||'♪';document.getElementById('ln').textContent=lrc[1]?.x||''}else if(it.plainLyrics){lrc=[];const ls=it.plainLyrics.split(/\r?\n/).filter(Boolean);document.getElementById('la').textContent=ls[0]||'';document.getElementById('ln').textContent=ls[1]||''}};
+sdrop.appendChild(d);
 });
-demoBtn.addEventListener('click', () => {
-if (isDemoPlaying) {
-stopDemoBeat();
-playPauseBtn.textContent = '▶ Старт';
-} else {
-startDemoBeat();
+}catch{sdrop.innerHTML='Ошибка поиска'}
 }
-});
-uploadAudioBtn.addEventListener('click', () => audioFileInput.click());
-function loadAudioFile(file) {
-if (!file) return;
-stopDemoBeat();
-connectAudioElement();
-const url = URL.createObjectURL(file);
-audioEl.src = url;
-const cleanName = file.name.replace(/.[^/.]+$/, '').replace(/[_-]+/g, ' ');
-trackTitleEl.textContent = cleanName;
-audioEl.play();
-playPauseBtn.textContent = '⏸ Пауза';
-const queryInput = document.getElementById('lyrics-query');
-queryInput.value = cleanName;
-triggerLiveSearch(cleanName);
-}
-audioFileInput.addEventListener('change', (e) => loadAudioFile(e.target.files[0]));
-audioEl.addEventListener('timeupdate', () => {
-const pct = audioEl.duration ? (audioEl.currentTime / audioEl.duration) * 100 : 0;
-progressFill.style.width = ${pct}%;
-timeCurrentEl.textContent = formatTime(audioEl.currentTime);
-timeTotalEl.textContent = formatTime(audioEl.duration);
-updateActiveLyric(audioEl.currentTime);
-});
-audioEl.addEventListener('ended', () => {
-playPauseBtn.textContent = '▶ Старт';
-});
-progressBar.addEventListener('click', (e) => {
-if (!audioEl.duration) return;
-const rect = progressBar.getBoundingClientRect();
-const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-audioEl.currentTime = ratio * audioEl.duration;
-});
-document.querySelectorAll('.mode-btn[data-mode]').forEach((btn) => {
-btn.addEventListener('click', () => {
-document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.remove('active'));
-btn.classList.add('active');
-visualMode = btn.dataset.mode;
-});
-});
-document.querySelectorAll('.color-dot').forEach((dot) => {
-dot.addEventListener('click', () => {
-document.querySelectorAll('.color-dot').forEach((d) => d.classList.remove('active'));
-dot.classList.add('active');
-themeHex = dot.dataset.hex;
-themeRgb = dot.dataset.rgb;
-document.documentElement.style.setProperty('--accent', themeHex);
-document.documentElement.style.setProperty('--accent-rgb', themeRgb);
-});
-});
-const lyricsQueryInput = document.getElementById('lyrics-query');
-const searchDropdown = document.getElementById('search-dropdown');
-const uploadLrcBtn = document.getElementById('upload-lrc-btn');
-const lrcFileInput = document.getElementById('lrc-file-input');
-const lyricPrevEl = document.getElementById('lyric-prev');
-const lyricActiveEl = document.getElementById('lyric-active');
-const lyricNextEl = document.getElementById('lyric-next');
-let parsedLyrics = [];
-let searchDebounce = null;
-let searchAbortController = null;
-function parseLrcText(lrcString) {
-const lines = lrcString.split(/\r?\n/);
-const result = [];
-const timeTagRegex = /(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?/g;
-for (const line of lines) {
-const matches = [...line.matchAll(timeTagRegex)];
-const text = line.replace(timeTagRegex, '').trim();
-if (matches.length > 0 && text) {
-for (const m of matches) {
-const min = parseInt(m[1], 10);
-const sec = parseInt(m[2], 10);
-const msStr = m[3] ? m[3].padEnd(3, '0') : '0';
-const ms = parseInt(msStr, 10);
-result.push({ time: min * 60 + sec + ms / 1000, text });
-}
-}
-}
-result.sort((a, b) => a.time - b.time);
-return result;
-}
-function applyLyrics(item) {
-if (item.syncedLyrics) {
-parsedLyrics = parseLrcText(item.syncedLyrics);
-lyricPrevEl.textContent = '';
-lyricActiveEl.textContent = parsedLyrics[0]?.text || '♪';
-lyricNextEl.textContent = parsedLyrics[1]?.text || '';
-} else if (item.plainLyrics) {
-parsedLyrics = [];
-const lines = item.plainLyrics.split(/\r?\n/).filter(Boolean);
-lyricPrevEl.textContent = 'Текст без тайм-кодов';
-lyricActiveEl.textContent = lines[0] || '';
-lyricNextEl.textContent = lines[1] || '';
-}
-searchDropdown.classList.remove('open');
-}
-function updateActiveLyric(currentTime) {
-if (!parsedLyrics.length) return;
-let activeIdx = -1;
-for (let i = 0; i < parsedLyrics.length; i++) {
-if (currentTime >= parsedLyrics[i].time) {
-activeIdx = i;
-} else {
-break;
-}
-}
-if (activeIdx === -1) {
-lyricPrevEl.textContent = '';
-lyricActiveEl.textContent = '♪';
-lyricNextEl.textContent = parsedLyrics[0]?.text || '';
-} else {
-lyricPrevEl.textContent = parsedLyrics[activeIdx - 1]?.text || '';
-lyricActiveEl.textContent = parsedLyrics[activeIdx]?.text || '';
-lyricNextEl.textContent = parsedLyrics[activeIdx + 1]?.text || '';
-}
-}
-async function triggerLiveSearch(query) {
-const q = query.trim();
-if (q.length < 2) {
-searchDropdown.classList.remove('open');
-return;
-}
-if (searchAbortController) searchAbortController.abort();
-searchAbortController = new AbortController();
-searchDropdown.innerHTML = 'Поиск треков...';
-searchDropdown.classList.add('open');
-try {
-const res = await fetch(https://lrclib.net{encodeURIComponent(q)}, {
-signal: searchAbortController.signal
-});
-const items = await res.json();
-if (!Array.isArray(items) || items.length === 0) {
-searchDropdown.innerHTML = 'Ничего не найдено. Попробуйте изменить запрос или загрузите .lrc';
-return;
-}
-items.sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0));
-searchDropdown.innerHTML = '';
-items.slice(0, 12).forEach((item) => {
-const row = document.createElement('div');
-row.className = 'dropdown-item';
-row.innerHTML = <div class="dropdown-item-info"> <div class="dropdown-track">${escapeHtml(item.trackName || 'Без названия')}</div> <div class="dropdown-artist">${escapeHtml(item.artistName || 'Неизвестный артист')}</div> </div> ${item.syncedLyrics ? '<span class="badge-sync">SYNC</span>' : '<span class="badge-plain">TEXT</span>'};
-row.addEventListener('click', () => {
-lyricsQueryInput.value = ${item.artistName} — ${item.trackName};
-applyLyrics(item);
-});
-searchDropdown.appendChild(row);
-});
-} catch (err) {
-if (err.name !== 'AbortError') {
-searchDropdown.innerHTML = 'Ошибка сети при поиске. Загрузите локальный .lrc файл.';
-}
-}
-}
-function escapeHtml(str) {
-return str.replace(/[&<>"']/g, (m) => ({
-'&': '&', '<': '<', '>': '>', '"': '"', "'": '''
-}[m]));
-}
-lyricsQueryInput.addEventListener('input', (e) => {
-clearTimeout(searchDebounce);
-searchDebounce = setTimeout(() => triggerLiveSearch(e.target.value), 350);
-});
-lyricsQueryInput.addEventListener('focus', () => {
-if (searchDropdown.children.length > 0) {
-searchDropdown.classList.add('open');
-}
-});
-document.addEventListener('click', (e) => {
-if (!document.getElementById('search-wrap').contains(e.target)) {
-searchDropdown.classList.remove('open');
-}
-});
-uploadLrcBtn.addEventListener('click', () => lrcFileInput.click());
-lrcFileInput.addEventListener('change', (e) => {
-const file = e.target.files[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = (ev) => {
-const parsed = parseLrcText(ev.target.result);
-if (parsed.length) {
-parsedLyrics = parsed;
-lyricPrevEl.textContent = '';
-lyricActiveEl.textContent = parsedLyrics[0].text;
-lyricNextEl.textContent = parsedLyrics[1]?.text || '';
-}
-};
-reader.readAsText(file);
-});
-const dropOverlay = document.getElementById('drop-overlay');
-window.addEventListener('dragover', (e) => {
-e.preventDefault();
-dropOverlay.classList.add('visible');
-});
-window.addEventListener('dragleave', (e) => {
-if (e.relatedTarget === null) dropOverlay.classList.remove('visible');
-});
-window.addEventListener('drop', (e) => {
-e.preventDefault();
-dropOverlay.classList.remove('visible');
-const file = e.dataTransfer.files[0];
-if (!file) return;
-if (file.name.endsWith('.lrc') || file.name.endsWith('.txt')) {
-const reader = new FileReader();
-reader.onload = (ev) => {
-parsedLyrics = parseLrcText(ev.target.result);
-lyricActiveEl.textContent = parsedLyrics[0]?.text || '';
-};
-reader.readAsText(file);
-} else {
-loadAudioFile(file);
-}
-});
-});
+lq.oninput=e=>{clearTimeout(stmr);stmr=setTimeout(()=>searchLrc(e.target.value),350)};
+document.onclick=e=>{if(!document.getElementById('swrap').contains(e.target))sdrop.classList.remove('open')};
+document.getElementById('ulrc').onclick=()=>document.getElementById('flrc').click();
+document.getElementById('flrc').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{lrc=parseLrc(ev.target.result);document.getElementById('la').textContent=lrc[0]?.x||'';document.getElementById('ln').textContent=lrc[1]?.x||''};r.readAsText(f)};
 
 
+
+<FollowUp>
+Нажмите **«Копировать»** в правом верхнем углу серого блока, вставьте этот код в `index.html` на GitHub и обновите страницу сайта через минуту (`Ctrl + F5`). Напишите, **заработал ли визуализатор и все кнопки**.
+</FollowUp>
